@@ -4,7 +4,7 @@ import { PressroomLockupStacked } from '@/components/PressroomBrand';
 
 export default function PrivacyPage() {
     return (
-        <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] font-sans p-6 md:p-20">
+        <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] font-sans p-4 sm:p-6 md:p-20">
             <div className="max-w-2xl mx-auto space-y-8">
                 <Link href="/" className="inline-flex items-center gap-2 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">
                     <ArrowLeft size={16} />
@@ -46,7 +46,7 @@ export default function PrivacyPage() {
                         </p>
                     </section>
 
-                    <div className="pt-6 border-t border-[var(--sidebar-border)] flex items-center justify-between text-xs font-mono text-[var(--muted-foreground)]">
+                    <div className="pt-6 border-t border-[var(--sidebar-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-mono text-[var(--muted-foreground)]">
                         <span>Last reviewed: 2026 • Pressroom (PR–001) • Open Source MIT License</span>
                         <Link href="/about" className="hover:text-[var(--foreground)] transition-colors">
                             About Pressroom

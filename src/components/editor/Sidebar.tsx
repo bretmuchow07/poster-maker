@@ -33,30 +33,46 @@ import {
     Unlock,
     RotateCcw,
     Disc,
-    ShieldAlert
+    ShieldAlert,
+    Loader2,
+    AlertCircle
 } from 'lucide-react';
-import { AlbumSearchModal } from './AlbumSearchModal';
 
-export function Sidebar() {
+export type SidebarSection = 'artwork' | 'content' | 'typography' | 'print';
+
+interface SidebarProps {
+    activeSection?: SidebarSection | null;
+}
+
+export function Sidebar({ activeSection = null }: SidebarProps) {
+    const isMobileSheet = Boolean(activeSection);
     const {
         metadata, setMetadata,
         config, setConfig,
         addTrack, removeTrack, updateTrack, importTracklist,
         updatePrintConfig, updateQrCodeConfig,
         updateSignatureConfig, updateFrameBorderConfig, updateLinerNotesConfig,
-        updateMatrixStampConfig
+        updateMatrixStampConfig,
+        openSearchModal,
+        lastProofDropAt,
+        triggerProofDrop
     } = usePosterStore();
 
-    // Accordion active sections
+    // Accordion active sections (single-open on desktop to avoid scroll sprawl)
     const [openSections, setOpenSections] = useState<Record<string, boolean>>({
         artwork: true,
-        content: true,
+        content: false,
         typography: false,
         print: false
     });
 
     const toggleSection = (key: string) => {
-        setOpenSections(prev => ({ ...prev, [key]: !prev[key] }));
+        setOpenSections(prev => ({
+            artwork: key === 'artwork' ? !prev.artwork : false,
+            content: key === 'content' ? !prev.content : false,
+            typography: key === 'typography' ? !prev.typography : false,
+            print: key === 'print' ? !prev.print : false,
+        }));
     };
 
     // Quick Paste Tracklist Modal state
@@ -64,8 +80,9 @@ export function Sidebar() {
     const [pasteText, setPasteText] = useState('');
     const [pasteFeedback, setPasteFeedback] = useState<string | null>(null);
 
-    // Instant Album Search & Auto-Fill Modal state
-    const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
+    // Manual Artwork Upload state
+    const [isUploadingArt, setIsUploadingArt] = useState(false);
+    const [uploadArtError, setUploadArtError] = useState<string | null>(null);
 
     // Font Drawer state
     const [isFontDrawerOpen, setIsFontDrawerOpen] = useState(false);
@@ -82,7 +99,7 @@ export function Sidebar() {
                 setPasteFeedback(null);
             }, 1000);
         } else {
-            setPasteFeedback('Could not detect tracks. Check format and try again.');
+            setPasteFeedback("Couldn't spot any tracks — paste one per line like '01. Song Title 3:45'.");
         }
     };
 
@@ -112,7 +129,9 @@ export function Sidebar() {
     return (
         <div className="flex flex-col h-full divide-y divide-[var(--border-color)]">
             {/* ACCORDION 1: ARTWORK & PALETTE */}
+            {(!isMobileSheet || activeSection === 'artwork') && (
             <div className="p-4">
+                {!isMobileSheet && (
                 <button
                     onClick={() => toggleSection('artwork')}
                     className="w-full flex items-center justify-between font-semibold text-xs text-[var(--text)] tracking-wide hover:text-[var(--accent)] transition-colors select-none"
@@ -124,19 +143,20 @@ export function Sidebar() {
                     </span>
                     {openSections.artwork ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 </button>
+                )}
 
-                {openSections.artwork && (
-                    <div className="mt-3.5 space-y-3.5 text-xs animate-fade-in">
+                {(isMobileSheet || openSections.artwork) && (
+                    <div className={`${isMobileSheet ? '' : 'mt-3.5 '}space-y-3.5 text-xs animate-fade-in`}>
                         {/* Instant Music Search & Auto-Fill */}
                         <div>
                             <button
-                                onClick={() => setIsSearchModalOpen(true)}
-                                className="btn btn-primary w-full py-2.5 shadow-sm flex items-center justify-center gap-2 font-semibold text-xs tracking-wide group"
+                                onClick={() => openSearchModal()}
+                                className={`btn w-full py-2.5 shadow-sm flex items-center justify-center gap-2 font-semibold text-xs tracking-wide group ${!config.backgroundImage ? 'btn-primary' : ''}`}
                             >
                                 <Disc size={15} className="group-hover:rotate-45 transition-transform" />
                                 <span>Search Album & Auto-Fill</span>
                             </button>
-                            <div className="flex items-center gap-2 my-2 text-[10px] text-[var(--text3)] justify-center">
+                            <div className="flex items-center gap-2 my-2 text-[11px] text-[var(--text3)] justify-center">
                                 <span className="h-[1px] bg-[var(--border-color)] flex-1" />
                                 <span>or upload manually</span>
                                 <span className="h-[1px] bg-[var(--border-color)] flex-1" />
@@ -147,35 +167,51 @@ export function Sidebar() {
                         <div>
                             <label className="text-[11px] font-medium text-[var(--text2)] block mb-1.5">Album Artwork</label>
                             <label className="border-2 border-dashed border-[var(--border-color)] hover:border-[var(--accent)] bg-[var(--surface2)]/40 hover:bg-[var(--surface2)] rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer transition-all group">
-                                <ImageIcon size={22} className="text-[var(--text3)] group-hover:text-[var(--accent)] group-hover:scale-105 transition-all mb-1.5" />
+                                {isUploadingArt ? (
+                                    <Loader2 size={22} className="text-[var(--accent)] animate-spin mb-1.5" />
+                                ) : (
+                                    <ImageIcon size={22} className="text-[var(--text3)] group-hover:text-[var(--accent)] group-hover:scale-105 transition-all mb-1.5" />
+                                )}
                                 <span className="font-medium text-[11px] text-[var(--text)] group-hover:text-[var(--accent)]">
-                                    {config.backgroundImage ? 'Replace Artwork' : 'Upload Artwork'}
+                                    {isUploadingArt ? 'Optimizing for 300 DPI…' : config.backgroundImage ? 'Replace Artwork' : 'Upload Artwork'}
                                 </span>
-                                <span className="text-[10px] text-[var(--text3)] mt-0.5">Auto-optimized for 300 DPI</span>
+                                <span className="text-[11px] text-[var(--text3)] mt-0.5">PNG, JPG or WebP • Auto-optimized</span>
                                 <input
                                     type="file"
                                     className="hidden"
                                     accept="image/*"
+                                    disabled={isUploadingArt}
                                     onChange={async (e) => {
                                         const file = e.target.files?.[0];
-                                        if (file) {
-                                            try {
-                                                const optimized = await optimizePosterImage(file);
-                                                const colors = await extractDominantColors(optimized);
-                                                setConfig({
-                                                    backgroundImage: optimized,
-                                                    paletteSwatches: colors.palette
-                                                });
-                                            } catch (err) {
-                                                console.error('Image optimization failed:', err);
-                                            }
+                                        if (!file) return;
+                                        setIsUploadingArt(true);
+                                        setUploadArtError(null);
+                                        try {
+                                            const optimized = await optimizePosterImage(file);
+                                            const colors = await extractDominantColors(optimized);
+                                            setConfig({
+                                                backgroundImage: optimized,
+                                                paletteSwatches: colors.palette
+                                            });
+                                            triggerProofDrop();
+                                        } catch (err) {
+                                            console.error('Image optimization failed:', err);
+                                            setUploadArtError("Couldn't read that image file — try a standard PNG, JPG, or WebP.");
+                                        } finally {
+                                            setIsUploadingArt(false);
                                         }
                                     }}
                                 />
                             </label>
+                            {uploadArtError && (
+                                <div className="mt-2 p-2.5 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-[11px] flex items-start gap-1.5">
+                                    <AlertCircle size={13} className="shrink-0 mt-0.5" />
+                                    <span>{uploadArtError}</span>
+                                </div>
+                            )}
                         </div>
 
-                        {/* Magic Auto-Theme Button */}
+                        {/* Magic Auto-Theme Button (Secondary to Export CTA) */}
                         {config.backgroundImage && (
                             <button
                                 onClick={async () => {
@@ -198,9 +234,10 @@ export function Sidebar() {
                                                 paletteSwatches: colors.palette
                                             });
                                         }
+                                        triggerProofDrop();
                                     }
                                 }}
-                                className="btn btn-primary w-full py-2 shadow-sm flex items-center justify-center gap-2 font-medium"
+                                className="w-full py-2 px-3 rounded-xl bg-[var(--accent)]/12 hover:bg-[var(--accent)]/20 text-[var(--accent)] border border-[var(--accent)]/30 flex items-center justify-center gap-2 font-semibold text-xs transition-colors cursor-pointer"
                             >
                                 <Wand2 size={13} />
                                 <span>Auto-Theme Palette from Art</span>
@@ -210,13 +247,12 @@ export function Sidebar() {
                         {/* 5 Extracted Studio Swatches */}
                         {config.paletteSwatches && config.paletteSwatches.length > 0 && (
                             <div className="pt-2 border-t border-[var(--border-color)] space-y-2">
-                                <div className="flex items-center justify-between">
-                                    <label className="text-[11px] font-medium text-[var(--text2)]">Studio 5-Color Swatches</label>
+                                <div className="flex items-center justify-between flex-wrap gap-1.5">
                                     <div className="flex items-center gap-1">
                                         {config.swatchesPosition && (
                                             <button
                                                 onClick={() => setConfig({ swatchesPosition: undefined })}
-                                                className="px-1.5 py-0.5 text-[9px] rounded bg-[var(--surface2)] hover:bg-[var(--surface3)] text-[var(--text2)] flex items-center gap-1 transition-colors"
+                                                className="px-1.5 py-0.5 text-[10px] rounded bg-[var(--surface2)] hover:bg-[var(--surface3)] text-[var(--text2)] flex items-center gap-1 transition-colors"
                                                 title="Reset Swatches Position"
                                             >
                                                 <RotateCcw size={9} />
@@ -227,16 +263,20 @@ export function Sidebar() {
                                             <button
                                                 key={shape}
                                                 onClick={() => setConfig({ swatchShape: shape })}
-                                                className={`px-1.5 py-0.5 text-[9px] rounded capitalize ${config.swatchShape === shape ? 'bg-[var(--accent)] text-black font-bold' : 'bg-[var(--surface2)] text-[var(--text2)]'}`}
+                                                className={`px-1.5 py-0.5 text-[10px] rounded capitalize ${config.swatchShape === shape ? 'bg-[var(--accent)] text-[var(--accent-foreground)] font-bold' : 'bg-[var(--surface2)] text-[var(--text2)]'}`}
                                             >
                                                 {shape}
                                             </button>
                                         ))}
                                     </div>
                                 </div>
-                                <div className="grid grid-cols-5 gap-1.5">
+                                <div key={lastProofDropAt} className="grid grid-cols-5 gap-1.5">
                                     {config.paletteSwatches.slice(0, 5).map((swatch, idx) => (
-                                        <div key={idx} className="flex flex-col items-center gap-1">
+                                        <div
+                                            key={idx}
+                                            className={`flex flex-col items-center gap-1 ${lastProofDropAt ? 'animate-proof-swatch' : ''}`}
+                                            style={lastProofDropAt ? { animationDelay: `${idx * 60}ms` } : undefined}
+                                        >
                                             <input
                                                 type="color"
                                                 value={swatch}
@@ -248,7 +288,7 @@ export function Sidebar() {
                                                 className="w-full h-7 rounded cursor-pointer border border-[var(--border-color)] p-0"
                                                 title={`Swatch ${idx + 1}`}
                                             />
-                                            <span className="font-mono text-[8px] text-[var(--text3)] uppercase">
+                                            <span className="font-mono text-[10px] text-[var(--text3)] uppercase">
                                                 {swatch.slice(1)}
                                             </span>
                                         </div>
@@ -419,9 +459,12 @@ export function Sidebar() {
                     </div>
                 )}
             </div>
+            )}
 
             {/* ACCORDION 2: ALBUM INFO & TRACKLIST */}
+            {(!isMobileSheet || activeSection === 'content') && (
             <div className="p-4">
+                {!isMobileSheet && (
                 <button
                     onClick={() => toggleSection('content')}
                     className="w-full flex items-center justify-between font-semibold text-xs text-[var(--text)] tracking-wide hover:text-[var(--accent)] transition-colors select-none"
@@ -433,9 +476,10 @@ export function Sidebar() {
                     </span>
                     {openSections.content ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 </button>
+                )}
 
-                {openSections.content && (
-                    <div className="mt-3.5 space-y-3.5 text-xs animate-fade-in">
+                {(isMobileSheet || openSections.content) && (
+                    <div className={`${isMobileSheet ? '' : 'mt-3.5 '}space-y-3.5 text-xs animate-fade-in`}>
                         {/* Core Metadata Fields */}
                         <div className="space-y-2">
                             <div>
@@ -633,13 +677,13 @@ export function Sidebar() {
 
                         {/* Tracklist Items & Actions */}
                         <div className="space-y-2 pt-2 border-t border-[var(--border-color)]">
-                            <div className="flex items-center justify-between">
+                            <div className="flex items-center justify-between flex-wrap gap-2">
                                 <span className="text-[11px] font-medium text-[var(--text2)]">
                                     Tracks ({metadata.tracks.length})
                                 </span>
                                 <div className="flex gap-1.5">
                                     <button
-                                        onClick={() => setIsSearchModalOpen(true)}
+                                        onClick={() => openSearchModal()}
                                         className="btn py-1 px-2 text-[10px] flex items-center gap-1 font-medium bg-[var(--surface2)] hover:bg-[var(--surface-elevated)]"
                                         title="Search album & auto-import tracklist"
                                     >
@@ -666,26 +710,26 @@ export function Sidebar() {
                             <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
                                 {metadata.tracks.map((track, index) => (
                                     <div key={index} className="flex gap-1.5 items-center bg-[var(--surface2)]/50 p-1.5 rounded-lg border border-[var(--border-color)] group hover:border-[var(--border-hover)]">
-                                        <span className="font-mono text-[10px] text-[var(--text3)] w-4 text-center select-none">
+                                        <span className="font-mono text-[10px] text-[var(--text3)] w-4 shrink-0 text-center select-none">
                                             {String(index + 1).padStart(2, '0')}
                                         </span>
                                         <input
                                             type="text"
-                                            className="inp py-1 text-[11px] flex-1 bg-transparent border-transparent hover:border-[var(--border-color)] focus:border-[var(--accent)]"
+                                            className="inp py-1 px-1.5 text-[11px] flex-1 min-w-0 bg-transparent border-transparent hover:border-[var(--border-color)] focus:border-[var(--accent)]"
                                             value={track.title}
                                             onChange={(e) => updateTrack(index, { title: e.target.value })}
                                             placeholder="Track Title"
                                         />
                                         <input
                                             type="text"
-                                            className="inp py-1 text-[10px] font-mono w-14 text-center bg-transparent border-transparent hover:border-[var(--border-color)] focus:border-[var(--accent)]"
+                                            className="inp py-1 px-1 text-[10px] font-mono w-[4.25rem] sm:w-14 shrink-0 text-center bg-transparent border-transparent hover:border-[var(--border-color)] focus:border-[var(--accent)]"
                                             value={track.duration}
                                             onChange={(e) => updateTrack(index, { duration: e.target.value })}
                                             placeholder="3:45"
                                         />
                                         <button
                                             onClick={() => removeTrack(index)}
-                                            className="p-1 text-[var(--text3)] hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"
+                                            className="p-1.5 shrink-0 text-[var(--text3)] hover:text-red-400 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus:opacity-100 transition-opacity"
                                             aria-label={`Remove track ${index + 1}`}
                                         >
                                             <Trash2 size={12} />
@@ -856,9 +900,12 @@ export function Sidebar() {
                     </div>
                 )}
             </div>
+            )}
 
             {/* ACCORDION 3: TYPOGRAPHY & LAYOUT */}
+            {(!isMobileSheet || activeSection === 'typography') && (
             <div className="p-4">
+                {!isMobileSheet && (
                 <button
                     onClick={() => toggleSection('typography')}
                     className="w-full flex items-center justify-between font-semibold text-xs text-[var(--text)] tracking-wide hover:text-[var(--accent)] transition-colors select-none"
@@ -870,9 +917,10 @@ export function Sidebar() {
                     </span>
                     {openSections.typography ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 </button>
+                )}
 
-                {openSections.typography && (
-                    <div className="mt-3.5 space-y-3.5 text-xs animate-fade-in">
+                {(isMobileSheet || openSections.typography) && (
+                    <div className={`${isMobileSheet ? '' : 'mt-3.5 '}space-y-3.5 text-xs animate-fade-in`}>
                         {/* Visual Template Cards */}
                         <div>
                             <label className="text-[11px] font-medium text-[var(--text2)] block mb-1.5">Poster Template</label>
@@ -1112,9 +1160,12 @@ export function Sidebar() {
                     </div>
                 )}
             </div>
+            )}
 
             {/* ACCORDION 4: PRINT SETUP & GUIDES */}
+            {(!isMobileSheet || activeSection === 'print') && (
             <div className="p-4">
+                {!isMobileSheet && (
                 <button
                     onClick={() => toggleSection('print')}
                     className="w-full flex items-center justify-between font-semibold text-xs text-[var(--text)] tracking-wide hover:text-[var(--accent)] transition-colors select-none"
@@ -1126,9 +1177,10 @@ export function Sidebar() {
                     </span>
                     {openSections.print ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 </button>
+                )}
 
-                {openSections.print && (
-                    <div className="mt-3.5 space-y-3.5 text-xs animate-fade-in">
+                {(isMobileSheet || openSections.print) && (
+                    <div className={`${isMobileSheet ? '' : 'mt-3.5 '}space-y-3.5 text-xs animate-fade-in`}>
                         {/* Paper Preset Selector */}
                         <div>
                             <label className="text-[11px] font-medium text-[var(--text2)] block mb-1.5">Paper Preset</label>
@@ -1219,11 +1271,12 @@ export function Sidebar() {
                     </div>
                 )}
             </div>
+            )}
 
             {/* MODAL 1: QUICK PASTE TRACKLIST */}
             {isPasteModalOpen && (
-                <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
-                    <div className="bg-[var(--surface)] border border-[var(--border-color)] rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4">
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-[60] animate-fade-in">
+                    <div className="bg-[var(--surface)] border border-[var(--border-color)] rounded-2xl w-full max-w-lg p-4 sm:p-6 shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                                 <ClipboardList className="text-[var(--accent)]" size={18} />
@@ -1255,7 +1308,7 @@ export function Sidebar() {
                             </div>
                         )}
 
-                        <div className="flex justify-end gap-2 pt-2">
+                        <div className="flex flex-wrap justify-end gap-2 pt-2">
                             <button
                                 onClick={() => setIsPasteModalOpen(false)}
                                 className="btn"
@@ -1276,8 +1329,8 @@ export function Sidebar() {
 
             {/* MODAL 2: CURATED FONT DRAWER */}
             {isFontDrawerOpen && (
-                <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
-                    <div className="bg-[var(--surface)] border border-[var(--border-color)] rounded-2xl w-full max-w-2xl p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-[60] animate-fade-in">
+                    <div className="bg-[var(--surface)] border border-[var(--border-color)] rounded-2xl w-full max-w-2xl p-4 sm:p-6 shadow-2xl space-y-4 max-h-[88dvh] flex flex-col">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                                 <Type className="text-[var(--accent)]" size={18} />
@@ -1338,7 +1391,7 @@ export function Sidebar() {
                                         }}
                                         className={`w-full p-3 rounded-xl border text-left flex items-center justify-between transition-all ${config.fontFamily === fontName ? 'border-[var(--accent)] bg-[var(--accent)]/10' : 'border-[var(--border-color)] bg-[var(--surface2)]/40 hover:bg-[var(--surface2)] hover:border-[var(--border-hover)]'}`}
                                     >
-                                        <div>
+                                        <div className="min-w-0 flex-1">
                                             <div className="text-sm font-semibold text-[var(--text)] flex items-center gap-2">
                                                 <span>{fontName}</span>
                                             </div>
@@ -1360,11 +1413,6 @@ export function Sidebar() {
                 </div>
             )}
 
-            {/* Instant Album Search & Auto-Fill Modal */}
-            <AlbumSearchModal
-                isOpen={isSearchModalOpen}
-                onClose={() => setIsSearchModalOpen(false)}
-            />
         </div>
     );
 }

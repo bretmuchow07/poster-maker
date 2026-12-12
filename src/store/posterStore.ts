@@ -186,6 +186,15 @@ export interface HistorySnapshot {
   metadata: PosterMetadata;
 }
 
+export interface ExportMeta {
+  format: string;
+  dpi: number;
+  widthPx: number;
+  heightPx: number;
+  presetLabel: string;
+  filename: string;
+}
+
 export interface PosterState {
   metadata: PosterMetadata;
   config: PosterConfig;
@@ -196,6 +205,14 @@ export interface PosterState {
   currentPosterId: string | null;
   isLoading: boolean;
   theme: 'light' | 'dark';
+
+  // Transient UI & Feedback State
+  exportStatus: 'idle' | 'exporting' | 'success' | 'error';
+  exportError: string | null;
+  lastExportMeta: ExportMeta | null;
+  isSearchModalOpen: boolean;
+  searchInitialQuery: string;
+  lastProofDropAt: number;
 
   // History & Feedback
   past: HistorySnapshot[];
@@ -219,6 +236,10 @@ export interface PosterState {
   removeTrack: (index: number) => void;
   importTracklist: (rawText: string) => number;
   triggerExport: (format?: 'png' | 'jpg' | 'pdf' | 'svg', quality?: number, transparent?: boolean) => void;
+  setExportState: (patch: Partial<Pick<PosterState, 'exportStatus' | 'exportError' | 'lastExportMeta'>>) => void;
+  openSearchModal: (initialQuery?: string) => void;
+  closeSearchModal: () => void;
+  triggerProofDrop: () => void;
   setLoading: (loading: boolean) => void;
   setTheme: (theme: 'light' | 'dark') => void;
 
@@ -234,14 +255,20 @@ export interface PosterState {
   savePoster: () => void; // Update current or create new if null
   loadPoster: (id: string) => void;
   deletePoster: (id: string) => void;
+  restorePoster: (poster: SavedPoster) => void;
   createNewPoster: () => void;
 }
 
 const MAX_HISTORY = 30;
 
 function createSnapshot(state: { config: PosterConfig; metadata: PosterMetadata }): HistorySnapshot {
+  const { backgroundImage, ...restConfig } = state.config;
+  const clonedConfig: PosterConfig = JSON.parse(JSON.stringify(restConfig));
+  if (backgroundImage !== undefined) {
+    clonedConfig.backgroundImage = backgroundImage;
+  }
   return {
-    config: JSON.parse(JSON.stringify(state.config)),
+    config: clonedConfig,
     metadata: JSON.parse(JSON.stringify(state.metadata)),
   };
 }
@@ -265,7 +292,7 @@ export const usePosterStore = create<PosterState>()(
       },
       config: {
         width: 1080,
-        height: 1350, // 4:5 Aspect Ratio
+        height: 1440, // 18x24 Gallery Frame Ratio
         backgroundColor: '#ffffff',
         imageScale: 1,
         imageOffsetX: 0,
@@ -295,8 +322,8 @@ export const usePosterStore = create<PosterState>()(
 
         // Defaults for print settings
         print: {
-          preset: 'custom',
-          dpi: 72,
+          preset: 'frame18x24',
+          dpi: 300,
           showBleed: false,
           showMargins: false,
           bleedMm: 3,
@@ -344,6 +371,13 @@ export const usePosterStore = create<PosterState>()(
       currentPosterId: null,
       isLoading: false,
       theme: 'dark',
+
+      exportStatus: 'idle',
+      exportError: null,
+      lastExportMeta: null,
+      isSearchModalOpen: false,
+      searchInitialQuery: '',
+      lastProofDropAt: 0,
 
       past: [],
       future: [],
@@ -524,6 +558,13 @@ export const usePosterStore = create<PosterState>()(
           },
         })),
 
+      setExportState: (patch) => set((state) => ({ ...state, ...patch })),
+      openSearchModal: (initialQuery = '') =>
+        set({ isSearchModalOpen: true, searchInitialQuery: initialQuery }),
+      closeSearchModal: () =>
+        set({ isSearchModalOpen: false, searchInitialQuery: '' }),
+      triggerProofDrop: () => set({ lastProofDropAt: Date.now() }),
+
       setLoading: (loading) => set({ isLoading: loading }),
       setTheme: (theme) => set({ theme }),
 
@@ -662,11 +703,18 @@ export const usePosterStore = create<PosterState>()(
           currentPosterId: state.currentPosterId === id ? null : state.currentPosterId,
         })),
 
+      restorePoster: (poster) =>
+        set((state) => ({
+          savedPosters: state.savedPosters.some((p) => p.id === poster.id)
+            ? state.savedPosters
+            : [poster, ...state.savedPosters],
+        })),
+
       createNewPoster: () =>
-        set({
-          currentPosterId: null,
-          past: [],
+        set((state) => ({
+          past: [...state.past, createSnapshot(state)].slice(-MAX_HISTORY),
           future: [],
+          currentPosterId: null,
           metadata: {
             artist: 'Artist Name',
             album: 'Album Title',
@@ -683,7 +731,7 @@ export const usePosterStore = create<PosterState>()(
           },
           config: {
             width: 1080,
-            height: 1350,
+            height: 1440,
             backgroundColor: '#ffffff',
             imageScale: 1,
             imageOffsetX: 0,
@@ -711,8 +759,8 @@ export const usePosterStore = create<PosterState>()(
             albumAlign: 'center',
             tracklistAlign: 'center',
             print: {
-              preset: 'custom',
-              dpi: 72,
+              preset: 'frame18x24',
+              dpi: 300,
               showBleed: false,
               showMargins: false,
               bleedMm: 3,
@@ -755,7 +803,7 @@ export const usePosterStore = create<PosterState>()(
             },
           },
           view: 'editor',
-        }),
+        })),
     }),
     {
       name: 'poster-storage',

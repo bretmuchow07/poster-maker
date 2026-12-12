@@ -50,21 +50,21 @@ export function FAQSection() {
   };
 
   return (
-    <section className="w-full px-4 sm:px-8 py-20 bg-[var(--bg)] transition-colors duration-300" id="faq">
-      <div className="max-w-4xl mx-auto flex flex-col gap-10">
+    <section
+      className="w-full px-4 sm:px-8 py-16 sm:py-24 bg-[var(--bg)] transition-colors duration-200"
+      id="faq"
+    >
+      <div className="max-w-4xl mx-auto flex flex-col gap-10 sm:gap-12">
         <div className="text-center max-w-xl mx-auto">
-          <span className="font-serif-display text-[13px] sm:text-[14px] text-[var(--text)] uppercase tracking-normal font-medium block mb-2">
-            FREQUENTLY ASKED
-          </span>
-          <h2 className="font-serif-display text-3xl sm:text-4xl text-[var(--text)] font-[350] tracking-[-1.32px] leading-[1.1]">
-            Archival printing, explained.
+          <h2 className="font-serif-display text-3xl sm:text-4xl text-[var(--text)] font-[350] tracking-[-0.03em] leading-[1.08]">
+            Archival printing, explained
           </h2>
-          <p className="text-[15px] text-[var(--text2)] mt-2 font-normal">
+          <p className="text-base text-[var(--text2)] mt-3 font-normal">
             Everything you need to know about preparing digital posters for tangible framing.
           </p>
         </div>
 
-        <div className="flex flex-col gap-3">
+        <div className="divide-y divide-[var(--border-color)] border-y border-[var(--border-color)]">
           {FAQS.map((faq, idx) => {
             const isOpen = openIdx === idx;
             return (
@@ -74,25 +74,26 @@ export function FAQSection() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: '-20px' }}
                 transition={{ duration: 0.4, delay: idx * 0.04, ease: [0.16, 1, 0.3, 1] }}
-                className="bg-[var(--surface)] border border-[var(--border-color)] rounded-[16px] overflow-hidden transition-all duration-200 shadow-xs"
               >
                 <button
                   type="button"
                   onClick={() => toggle(idx)}
-                  className="w-full text-left p-5 sm:p-6 flex items-center justify-between gap-4 select-none hover:bg-[var(--surface2)]/50 transition-colors cursor-pointer"
+                  aria-expanded={isOpen}
+                  className="w-full text-left py-5 px-2 sm:px-4 flex items-center justify-between gap-4 hover:bg-[var(--surface2)]/40 transition-colors duration-150 cursor-pointer"
                 >
-                  <span className="font-serif-display text-[17px] text-[var(--text)] font-medium tracking-tight">
+                  <span className="text-base text-[var(--text)] font-medium">
                     {faq.question}
                   </span>
                   <ChevronDown
                     size={18}
+                    strokeWidth={1.5}
                     className={`text-[var(--text2)] transition-transform duration-300 shrink-0 ${
                       isOpen ? 'rotate-180 text-[var(--text)]' : ''
                     }`}
                   />
                 </button>
 
-                <AnimatePresence>
+                <AnimatePresence initial={false}>
                   {isOpen && (
                     <motion.div
                       initial={{ height: 0, opacity: 0 }}
@@ -101,7 +102,7 @@ export function FAQSection() {
                       transition={{ duration: 0.25, ease: 'easeInOut' }}
                       className="overflow-hidden"
                     >
-                      <div className="px-5 sm:px-6 pb-6 pt-1 text-[15px] text-[var(--text2)] leading-relaxed border-t border-[var(--border-color)] font-normal">
+                      <div className="px-2 sm:px-4 pb-5 pt-1 text-sm sm:text-[15px] text-[var(--text2)] leading-relaxed max-w-[68ch] font-normal">
                         {faq.answer}
                       </div>
                     </motion.div>

@@ -7,59 +7,59 @@ import { motion } from 'framer-motion';
 const FEATURES = [
   {
     icon: UploadCloud,
-    title: 'Raw Tracklist Extraction',
+    title: 'Type an album, skip the typing',
     description:
-      'Upload high-resolution album imagery and paste raw track strings directly from Spotify, Bandcamp, or vinyl liner notes. Titles and runtimes are auto-balanced instantly.',
+      'Search any release or paste a tracklist straight from Spotify, Bandcamp, or Wikipedia. Song titles and runtimes balance into columns automatically.',
   },
   {
     icon: Palette,
-    title: 'Client-Side Color Quantization',
+    title: 'Colors pulled straight from the sleeve',
     description:
-      'Median-cut color sampling extracts 5 dominant tonal swatches from your cover art. Colorize backgrounds, typography, and accent markers with harmonic fidelity.',
+      'Automatically samples 5 matching tonal swatches from your cover art so paper, ink, and accent blocks harmonize like a studio print.',
   },
   {
     icon: Move,
-    title: 'Baked Alpha Edge Blending',
+    title: 'Drag anything, zero harsh seams',
     description:
-      'Direct on-canvas positioning via Fabric.js. Smooth alpha bottom gradients melt photographic edges into the archival paper base without unsightly seams.',
+      'Move, resize, or hide any element directly on the sheet with smart snap guides—and melt cover photography smoothly into the paper base.',
   },
   {
     icon: Layout,
-    title: 'Archival Music Archetypes',
+    title: '5 gallery-tested poster styles',
     description:
-      'Select between Swiss Palette Grids, Brutalist Inset Rules, Cinematic Splits with ghost blur echoes, and edge-to-edge Modern Studio sleeves.',
+      'Switch between Swiss Palette Grids, Brutalist Hairline Rules, Cinematic Splits, Archival Linen, and Modern Vinyl Sleeves without losing edits.',
   },
   {
     icon: Printer,
-    title: '300 DPI Museum Press Export',
+    title: 'Sized for IKEA, Target & local print shops',
     description:
-      'Export production-ready PNG, JPG, or Vector PDF files calibrated for ISO standard frames (A4, A3, A2) and US gallery sizes (12×12″, 18×24″, 24×36″).',
+      'Download sharp 300 DPI PNG, JPG, PDF, or Vector SVG files calibrated for A4, A3, A2, 12×12″ LP sleeves, 18×24″, and 24×36″ frames.',
   },
   {
     icon: ShieldCheck,
-    title: '100% In-Browser & Private',
+    title: '100% free, private & zero watermarks',
     description:
-      'Zero server uploads, zero tracking cookies, zero accounts, and zero watermarks. Your creative assets are processed exclusively within your browser.',
+      'Everything renders directly in your browser. Zero accounts, zero server uploads, zero tracking cookies, and zero surprise paywalls at download.',
   },
 ];
 
 export function FeaturesSection() {
   return (
-    <section className="w-full px-4 sm:px-8 py-20 bg-[var(--bg)] border-t border-[var(--border-color)] transition-colors duration-300" id="features">
-      <div className="max-w-7xl mx-auto flex flex-col gap-12">
+    <section
+      className="w-full px-4 sm:px-8 py-16 sm:py-24 bg-[var(--bg)] border-t border-[var(--border-color)] transition-colors duration-200"
+      id="features"
+    >
+      <div className="max-w-7xl mx-auto flex flex-col gap-10 sm:gap-12">
         <div className="max-w-2xl">
-          <span className="font-serif-display text-[13px] sm:text-[14px] text-[var(--text)] uppercase tracking-normal font-medium block mb-2">
-            ATELIER CAPABILITIES
-          </span>
-          <h2 className="font-serif-display text-3xl sm:text-4xl text-[var(--text)] font-[350] tracking-[-1.32px] leading-[1.1]">
-            Drafted with precision and physical restraint.
+          <h2 className="font-serif-display text-3xl sm:text-4xl text-[var(--text)] font-[350] tracking-[-0.03em] leading-[1.08]">
+            Drafted with precision and physical restraint
           </h2>
-          <p className="text-[15px] sm:text-[16px] text-[var(--text2)] mt-2 leading-relaxed font-normal">
+          <p className="text-base text-[var(--text2)] mt-3 leading-relaxed font-normal">
             Every tool is designed to give you archival print precision without cluttered software chrome.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-px bg-[var(--border-color)] border border-[var(--border-color)] rounded-2xl overflow-hidden">
           {FEATURES.map((f, idx) => {
             const Icon = f.icon;
             return (
@@ -69,16 +69,13 @@ export function FeaturesSection() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: '-40px' }}
                 transition={{ duration: 0.45, delay: idx * 0.05, ease: [0.16, 1, 0.3, 1] }}
-                whileHover={{ y: -4, scale: 1.01 }}
-                className="bg-[var(--surface)] border border-[var(--border-color)] hover:border-[var(--border-hover)] p-6 sm:p-7 rounded-[16px] flex flex-col gap-3 transition-colors duration-200 select-none shadow-xs hover:shadow-md cursor-default"
+                className="bg-[var(--surface)] p-6 sm:p-8 flex flex-col gap-3"
               >
-                <div className="w-10 h-10 rounded-[12px] bg-[var(--surface2)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text)]">
-                  <Icon size={18} />
-                </div>
-                <h3 className="font-serif-display text-[18px] text-[var(--text)] font-medium tracking-tight mt-1">
+                <Icon size={18} strokeWidth={1.5} className="text-[var(--text2)] shrink-0" />
+                <h3 className="text-base text-[var(--text)] font-medium mt-1">
                   {f.title}
                 </h3>
-                <p className="text-[14px] text-[var(--text2)] leading-relaxed font-normal">
+                <p className="text-sm text-[var(--text2)] leading-relaxed font-normal">
                   {f.description}
                 </p>
               </motion.div>
