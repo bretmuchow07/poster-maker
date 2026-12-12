@@ -25,7 +25,7 @@ export default function CookieConsent() {
     if (!isVisible) return null;
 
     return (
-        <div className="fixed bottom-6 right-6 z-50 animate-slide-in max-w-sm w-full">
+        <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-6 sm:right-6 z-50 animate-slide-in sm:max-w-sm">
             <div className="panel p-6 border-l-4 border-[var(--primary)] bg-[var(--surface)] shadow-2xl">
                 <div className="flex items-start justify-between mb-2">
                     <div className="flex items-center gap-2 text-[var(--primary)]">

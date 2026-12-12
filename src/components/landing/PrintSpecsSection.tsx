@@ -24,21 +24,21 @@ const SIZES = [
 
 export function PrintSpecsSection() {
   return (
-    <section className="w-full px-4 sm:px-8 py-20 bg-[var(--bg)] border-b border-[var(--border-color)] transition-colors duration-300" id="formats">
-      <div className="max-w-7xl mx-auto flex flex-col gap-10">
+    <section
+      className="w-full px-4 sm:px-8 py-16 sm:py-24 bg-[var(--bg)] border-y border-[var(--border-color)] transition-colors duration-200"
+      id="formats"
+    >
+      <div className="max-w-7xl mx-auto flex flex-col gap-10 sm:gap-12">
         <div className="max-w-2xl">
-          <span className="font-serif-display text-[13px] sm:text-[14px] text-[var(--text)] uppercase tracking-normal font-medium block mb-2">
-            PHYSICAL SPECIFICATIONS
-          </span>
-          <h2 className="font-serif-display text-3xl sm:text-4xl text-[var(--text)] font-[350] tracking-[-1.32px] leading-[1.1]">
-            Calibrated for standard retail frames.
+          <h2 className="font-serif-display text-3xl sm:text-4xl text-[var(--text)] font-[350] tracking-[-0.03em] leading-[1.08]">
+            Calibrated for standard retail frames
           </h2>
-          <p className="text-[15px] sm:text-[16px] text-[var(--text2)] mt-2 leading-relaxed font-normal">
+          <p className="text-base text-[var(--text2)] mt-3 leading-relaxed font-normal">
             Export 300 DPI high-density print files calibrated for standard frames without custom matting costs.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 sm:gap-12">
           {SIZES.map((col, idx) => (
             <motion.div
               key={idx}
@@ -46,28 +46,27 @@ export function PrintSpecsSection() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: '-40px' }}
               transition={{ duration: 0.5, delay: idx * 0.1, ease: [0.16, 1, 0.3, 1] }}
-              whileHover={{ y: -4 }}
-              className="bg-[var(--surface)] border border-[var(--border-color)] p-6 sm:p-8 rounded-[16px] flex flex-col gap-5 select-none shadow-xs transition-shadow hover:shadow-md"
+              className="flex flex-col"
             >
-              <span className="font-serif-display text-[14px] text-[var(--text)] font-medium uppercase tracking-tight">
+              <h3 className="text-sm font-medium text-[var(--text)] pb-3 border-b border-[var(--border-color)]">
                 {col.category}
-              </span>
+              </h3>
 
-              <div className="flex flex-col gap-3">
+              <div className="divide-y divide-[var(--border-color)] border-b border-[var(--border-color)]">
                 {col.items.map((item) => (
                   <div
                     key={item.name}
-                    className="flex justify-between items-center p-4 rounded-[12px] bg-[var(--surface2)] border border-[var(--border-color)] transition-colors"
+                    className="py-4 flex flex-col min-[360px]:flex-row justify-between min-[360px]:items-baseline gap-2"
                   >
-                    <div>
-                      <span className="font-serif-display text-[16px] text-[var(--text)] font-medium block">
+                    <div className="min-w-0">
+                      <span className="text-base text-[var(--text)] font-medium tabular-nums block">
                         {item.name}
                       </span>
-                      <span className="text-[13px] text-[var(--text2)] font-normal">
+                      <span className="text-sm text-[var(--text2)] font-normal block mt-0.5">
                         {item.use}
                       </span>
                     </div>
-                    <span className="font-mono text-[13px] text-[var(--text)] px-2.5 py-1 rounded-[8px] bg-[var(--surface)] border border-[var(--border-color)]">
+                    <span className="font-mono text-xs sm:text-sm text-[var(--text2)] tabular-nums shrink-0 whitespace-nowrap">
                       {item.dim}
                     </span>
                   </div>

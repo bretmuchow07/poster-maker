@@ -11,9 +11,9 @@ export const metadata: Metadata = {
 
 export default function AboutPage() {
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] font-sans px-6 py-12 md:py-20 transition-colors duration-300">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] font-sans px-4 sm:px-6 py-8 sm:py-12 md:py-20 transition-colors duration-300">
       <div className="max-w-3xl mx-auto space-y-12">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             href="/"
             className="inline-flex items-center gap-2 text-sm text-[var(--text2)] hover:text-[var(--text)] transition-colors"
@@ -29,7 +29,7 @@ export default function AboutPage() {
         {/* Stacked Brand Lockup & Positioning */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-8 pb-10 border-b border-[var(--border-color)]">
           <div className="shrink-0">
-            <PressroomLockupStacked className="w-40 sm:w-44 h-auto text-[var(--text)]" />
+            <PressroomLockupStacked className="w-32 sm:w-44 h-auto text-[var(--text)]" />
           </div>
 
           <div className="space-y-3">
@@ -89,7 +89,7 @@ export default function AboutPage() {
         </div>
 
         {/* Footer Actions */}
-        <div className="pt-6 border-t border-[var(--border-color)] flex flex-wrap items-center justify-between gap-4">
+        <div className="pt-6 border-t border-[var(--border-color)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4 text-xs font-mono text-[var(--text3)]">
             <Link href="/privacy" className="hover:text-[var(--text)] transition-colors">
               Privacy Policy

@@ -5,8 +5,9 @@ import { Canvas, Textbox, Text, Rect, Circle, Group, Line, Image as FabricImage,
 import { usePosterStore } from '@/store/posterStore';
 import { applyImageEdgeFade } from '@/utils/imageUtils';
 import { computeAutoFitTitleFontSize } from '@/utils/typographyUtils';
+import { PRINT_PRESETS } from '@/utils/usePosterDimensions';
 import { saveAs } from 'file-saver';
-import { Trash2, Hand } from 'lucide-react';
+import { Trash2, Hand, Search, Sparkles, X, RotateCcw } from 'lucide-react';
 
 const ELEMENT_LABELS: Record<string, string> = {
     poster_image: 'Artwork',
@@ -58,7 +59,7 @@ function hexToRgba(hex: string, alpha: number): string {
 }
 
 export function CanvasArea() {
-    const { config, metadata } = usePosterStore();
+    const { config, metadata, lastProofDropAt, openSearchModal, undo } = usePosterStore();
     const containerRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const fabricRef = useRef<Canvas | null>(null);
@@ -76,6 +77,17 @@ export function CanvasArea() {
     const isPanningRef = useRef(false);
     const panStartRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number }>({ x: 0, y: 0, scrollLeft: 0, scrollTop: 0 });
     const [selectedName, setSelectedName] = useState<string | null>(null);
+    const [removedNotice, setRemovedNotice] = useState<{ label: string } | null>(null);
+    const [showProofBadge, setShowProofBadge] = useState(false);
+    const [unboxingDismissed, setUnboxingDismissed] = useState(false);
+    const removedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+        if (!lastProofDropAt) return;
+        setShowProofBadge(true);
+        const t = setTimeout(() => setShowProofBadge(false), 1850);
+        return () => clearTimeout(t);
+    }, [lastProofDropAt]);
 
     const removeCanvasObject = (objName: string) => {
         const store = usePosterStore.getState();
@@ -113,6 +125,11 @@ export function CanvasArea() {
             canvas.requestRenderAll();
         }
         setSelectedName(null);
+
+        const label = ELEMENT_LABELS[objName] || 'Element';
+        setRemovedNotice({ label });
+        if (removedTimerRef.current) clearTimeout(removedTimerRef.current);
+        removedTimerRef.current = setTimeout(() => setRemovedNotice(null), 4000);
     };
     const removeCanvasObjectRef = useRef(removeCanvasObject);
     removeCanvasObjectRef.current = removeCanvasObject;
@@ -126,6 +143,7 @@ export function CanvasArea() {
             backgroundColor: config.backgroundColor,
             preserveObjectStacking: true,
             selection: true,
+            allowTouchScrolling: true,
             clipPath: new Rect({
                 left: 0,
                 top: 0,
@@ -137,6 +155,7 @@ export function CanvasArea() {
                 evented: false
             })
         });
+        FabricObject.ownDefaults.touchCornerSize = 56;
 
         // Listen for direct on-canvas image & text manipulation
         const handleObjectModified = (e: any) => {
@@ -602,10 +621,12 @@ export function CanvasArea() {
         const handleResize = () => {
             if (!containerRef.current) return;
             const { clientWidth, clientHeight } = containerRef.current;
-            const padding = 60;
-            const sX = (clientWidth - padding) / config.width;
-            const sY = (clientHeight - padding) / config.height;
-            setScale(Math.min(sX, sY, 0.9));
+            const isNarrow = clientWidth < 640;
+            const padX = isNarrow ? 24 : 80;
+            const padY = isNarrow ? 96 : 80;
+            const sX = (clientWidth - padX) / config.width;
+            const sY = (clientHeight - padY) / config.height;
+            setScale(Math.max(0.1, Math.min(sX, sY, 0.9)));
         };
         handleResize();
         window.addEventListener('resize', handleResize);
@@ -742,31 +763,40 @@ export function CanvasArea() {
 
     // Export Handler
     const handleExport = async () => {
+        const store = usePosterStore.getState();
+        const currentConfig = store.config;
+        const currentMetadata = store.metadata;
+
         if (!fabricRef.current) {
-            console.error('Canvas not initialized');
+            store.setExportState({
+                exportStatus: 'error',
+                exportError: 'Studio canvas is still loading. Try again in a moment.',
+            });
             return;
         }
 
         const canvas = fabricRef.current;
+        const guides = canvas.getObjects().filter(obj => (obj as any).id === 'guide' || (obj as any).name === 'smart_guide');
+
+        store.setExportState({ exportStatus: 'exporting', exportError: null });
 
         try {
             canvas.discardActiveObject();
-
-            // Hide guides for export
-            const guides = canvas.getObjects().filter(obj => (obj as any).id === 'guide' || (obj as any).name === 'smart_guide');
             guides.forEach(g => {
                 g.visible = false;
             });
 
             canvas.renderAll();
-            await new Promise(resolve => setTimeout(resolve, 150));
+            await new Promise(resolve => setTimeout(resolve, 120));
 
-            const { width, height } = config;
-            const format = config.exportFormat || 'png';
-            const quality = config.exportQuality || 1;
-            const dpi = config.print?.dpi || 72;
-            const multiplier = dpi === 300 ? 4 : dpi === 150 ? 2 : 1;
-            const filename = `pressroom-${(metadata.album || 'untitled').toLowerCase().replace(/\s+/g, '-')}`;
+            const { width, height } = currentConfig;
+            const format = currentConfig.exportFormat || 'png';
+            const quality = currentConfig.exportQuality || 1;
+            const dpi = currentConfig.print?.dpi || 300;
+            const multiplier = format === 'svg' ? 1 : (dpi === 300 ? 4 : dpi === 150 ? 2 : 1);
+            const filename = `pressroom-${(currentMetadata.album || 'untitled').toLowerCase().replace(/\s+/g, '-')}`;
+            const presetKey = currentConfig.print?.preset || 'custom';
+            const presetLabel = PRINT_PRESETS[presetKey]?.name || 'Custom Size';
 
             if (format === 'svg') {
                 const svgData = canvas.toSVG({
@@ -809,6 +839,25 @@ export function CanvasArea() {
                 saveAs(blob, `${filename}.${format}`);
             }
 
+            usePosterStore.getState().setExportState({
+                exportStatus: 'success',
+                exportError: null,
+                lastExportMeta: {
+                    format,
+                    dpi,
+                    widthPx: width * multiplier,
+                    heightPx: height * multiplier,
+                    presetLabel,
+                    filename: `${filename}.${format}`,
+                },
+            });
+        } catch (error) {
+            console.error('Export failed:', error);
+            usePosterStore.getState().setExportState({
+                exportStatus: 'error',
+                exportError: error instanceof Error ? error.message : 'Export could not complete.',
+            });
+        } finally {
             guides.forEach(g => {
                 if ((g as any).name !== 'smart_guide') {
                     g.visible = true;
@@ -817,9 +866,6 @@ export function CanvasArea() {
                 }
             });
             canvas.renderAll();
-        } catch (error) {
-            console.error('Export failed:', error);
-            alert(`Export failed: ${error instanceof Error ? error.message : 'Unknown error'}.`);
         }
     };
 
@@ -1977,7 +2023,7 @@ export function CanvasArea() {
             renderTextAndBranding();
         }
 
-        if (config.fontFamily) {
+        if (config.fontFamily && !document.fonts.check(`12px "${config.fontFamily}"`)) {
             document.fonts.load(`12px "${config.fontFamily}"`).then(() => {
                 if (fabricRef.current) {
                     renderTextAndBranding();
@@ -1998,9 +2044,36 @@ export function CanvasArea() {
                 </div>
             )}
 
+            {/* Press Proof Drop Signature Stamp */}
+            {showProofBadge && (
+                <div
+                    key={lastProofDropAt}
+                    className="absolute top-3 sm:top-6 left-1/2 -translate-x-1/2 px-3.5 py-2 bg-[var(--surface)]/95 backdrop-blur border border-[var(--accent)]/40 rounded-full shadow-xl z-30 flex items-center gap-2.5 pointer-events-none select-none animate-proof-badge"
+                >
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider font-semibold text-[var(--text)]">
+                        <Sparkles size={12} className="text-[var(--accent)]" />
+                        <span>Proof Ready • {config.print?.dpi || 300} DPI</span>
+                    </span>
+                    {config.paletteSwatches && config.paletteSwatches.length > 0 && (
+                        <div className="flex items-center gap-1">
+                            {config.paletteSwatches.slice(0, 5).map((swatch, idx) => (
+                                <span
+                                    key={`${swatch}-${idx}`}
+                                    className="w-2.5 h-2.5 rounded-full border border-black/15 animate-proof-swatch"
+                                    style={{
+                                        backgroundColor: swatch,
+                                        animationDelay: `${idx * 60}ms`,
+                                    }}
+                                />
+                            ))}
+                        </div>
+                    )}
+                </div>
+            )}
+
             {/* Selected Canvas Element Action Pill */}
-            {selectedName && !isSpacePressed && (
-                <div className="absolute top-6 left-1/2 -translate-x-1/2 px-3 py-1.5 bg-[var(--surface)]/95 backdrop-blur text-[var(--text)] border border-[var(--border-color)] rounded-full text-xs shadow-xl z-30 flex items-center gap-2.5 animate-fade-in select-none">
+            {selectedName && !isSpacePressed && !showProofBadge && (
+                <div className="absolute top-3 sm:top-6 left-1/2 -translate-x-1/2 max-w-[calc(100%-1.5rem)] whitespace-nowrap px-3 py-1.5 bg-[var(--surface)]/95 backdrop-blur text-[var(--text)] border border-[var(--border-color)] rounded-full text-xs shadow-xl z-30 flex items-center gap-2.5 animate-fade-in select-none">
                     <span className="font-semibold text-[var(--text)]">
                         {ELEMENT_LABELS[selectedName] || 'Selected Item'}
                     </span>
@@ -2013,42 +2086,112 @@ export function CanvasArea() {
                     >
                         <Trash2 size={12} />
                         <span>Remove</span>
-                        <kbd className="ml-0.5 px-1 py-0.2 text-[9px] font-mono rounded bg-[var(--surface2)] text-[var(--text3)] border border-[var(--border-color)]">
+                        <kbd className="hidden sm:inline-block ml-0.5 px-1.5 py-0.5 text-[10px] font-mono rounded bg-[var(--surface2)] text-[var(--text3)] border border-[var(--border-color)]">
                             Del
                         </kbd>
                     </button>
                 </div>
             )}
 
+            {/* 4-Second Undo Pill on Canvas Removal */}
+            {removedNotice && (
+                <div className="absolute bottom-14 sm:bottom-6 left-1/2 -translate-x-1/2 px-3.5 py-2 bg-[var(--surface)]/95 backdrop-blur border border-[var(--border-color)] rounded-full text-xs shadow-2xl z-30 flex items-center gap-2.5 animate-fade-in">
+                    <span className="text-[var(--text2)]">
+                        Removed <strong className="text-[var(--text)]">{removedNotice.label}</strong>
+                    </span>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            undo();
+                            setRemovedNotice(null);
+                            if (removedTimerRef.current) clearTimeout(removedTimerRef.current);
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] font-semibold hover:bg-[var(--accent-hover)] transition-colors"
+                    >
+                        <RotateCcw size={11} />
+                        <span>Undo</span>
+                    </button>
+                </div>
+            )}
+
+            {/* Album-First Cold Unboxing Prompt */}
+            {!config.backgroundImage && metadata.artist === 'Artist Name' && metadata.album === 'Album Title' && !unboxingDismissed && (
+                <div className="absolute inset-x-4 bottom-16 sm:inset-auto sm:bottom-8 sm:left-8 z-20 max-w-sm bg-[var(--surface)]/95 backdrop-blur-md border border-[var(--border-color)] rounded-2xl p-4 sm:p-5 shadow-2xl space-y-3 animate-fade-in">
+                    <div className="flex items-start justify-between gap-2">
+                        <div className="space-y-1">
+                            <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--accent)] font-semibold block">
+                                Start Here
+                            </span>
+                            <h2 className="font-serif-display text-lg font-medium text-[var(--text)] leading-snug">
+                                Which album belongs on your wall?
+                            </h2>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setUnboxingDismissed(true)}
+                            className="p-1 rounded-lg text-[var(--text3)] hover:text-[var(--text)] hover:bg-[var(--surface2)] transition-colors"
+                            aria-label="Dismiss quick start"
+                            title="Start from blank canvas"
+                        >
+                            <X size={15} />
+                        </button>
+                    </div>
+                    <p className="text-xs text-[var(--text2)] leading-relaxed">
+                        Search any release to auto-fill cover art, colors, and tracklist in one click.
+                    </p>
+                    <button
+                        type="button"
+                        onClick={() => openSearchModal()}
+                        className="btn btn-primary w-full py-2.5 text-xs font-semibold flex items-center justify-center gap-2 shadow-sm"
+                    >
+                        <Search size={14} />
+                        <span>Search Any Album</span>
+                    </button>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        <span className="text-[11px] text-[var(--text3)] mr-1">Try:</span>
+                        {['Blonde Frank Ocean', 'Random Access Memories', 'In Rainbows Radiohead'].map((sample) => (
+                            <button
+                                key={sample}
+                                type="button"
+                                onClick={() => openSearchModal(sample)}
+                                className="px-2 py-1 rounded-full text-[11px] bg-[var(--surface2)] hover:bg-[var(--surface3)] text-[var(--text2)] hover:text-[var(--text)] border border-[var(--border-color)] transition-colors"
+                            >
+                                {sample.split(' ').slice(0, 2).join(' ')}
+                            </button>
+                        ))}
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setUnboxingDismissed(true)}
+                        className="text-[11px] text-[var(--text3)] hover:text-[var(--text)] transition-colors block"
+                    >
+                        Or start from blank canvas →
+                    </button>
+                </div>
+            )}
+
             {/* Zoom Controls */}
-            <div className="absolute bottom-6 right-6 flex gap-1.5 bg-[var(--surface)] backdrop-blur rounded-xl p-1 border border-[var(--border-color)] z-10 shadow-lg transition-all select-none">
+            <div className="absolute bottom-3 right-3 sm:bottom-6 sm:right-6 flex gap-1 sm:gap-1.5 bg-[var(--surface)] backdrop-blur rounded-xl p-1 border border-[var(--border-color)] z-10 shadow-lg transition-all select-none">
                 <button
                     onClick={() => setZoom(z => Math.max(z * 0.9, 0.1))}
-                    className="p-2 hover:bg-[var(--surface2)] rounded-lg text-[var(--text)] text-xs font-bold"
+                    className="min-w-[32px] min-h-[32px] flex items-center justify-center hover:bg-[var(--surface2)] rounded-lg text-[var(--text)] text-xs font-bold"
                     title="Zoom Out (Ctrl+-)"
                 >
                     -
                 </button>
                 <button
                     onClick={() => setZoom(1)}
-                    className="px-2.5 py-1.5 text-xs font-mono text-[var(--text2)] hover:text-[var(--accent)] hover:bg-[var(--surface2)] rounded-lg min-w-[3.5rem] text-center transition-colors cursor-pointer"
-                    title="Click to reset zoom to 100% (Ctrl+0)"
+                    className="px-2.5 py-1.5 min-h-[32px] text-xs font-mono text-[var(--text2)] hover:text-[var(--accent)] hover:bg-[var(--surface2)] rounded-lg min-w-[3.5rem] text-center transition-colors cursor-pointer flex items-center justify-center"
+                    title="Click to fit canvas to viewport (Ctrl+0)"
                 >
                     {Math.round(zoom * 100)}%
                 </button>
                 <button
                     onClick={() => setZoom(z => Math.min(z * 1.1, 5))}
-                    className="p-2 hover:bg-[var(--surface2)] rounded-lg text-[var(--text)] text-xs font-bold"
+                    className="min-w-[32px] min-h-[32px] flex items-center justify-center hover:bg-[var(--surface2)] rounded-lg text-[var(--text)] text-xs font-bold"
                     title="Zoom In (Ctrl++)"
                 >
                     +
-                </button>
-                <button
-                    onClick={() => setZoom(1)}
-                    className="px-2.5 py-1.5 hover:bg-[var(--surface2)] rounded-lg text-[var(--text)] text-xs font-medium"
-                    title="Fit to Viewport (Ctrl+0)"
-                >
-                    Fit
                 </button>
             </div>
 
@@ -2069,11 +2212,12 @@ export function CanvasArea() {
                         }
                     }
                 }}
-                className={`w-full h-full overflow-auto flex items-center justify-center p-10 select-none ${isPanning ? 'cursor-grabbing' : isSpacePressed ? 'cursor-grab' : ''}`}
+                className={`w-full h-full overflow-auto flex p-3 pb-14 sm:p-10 select-none ${isPanning ? 'cursor-grabbing' : isSpacePressed ? 'cursor-grab' : ''}`}
             >
                 <div style={{
                     width: config.width * scale * zoom,
                     height: config.height * scale * zoom,
+                    margin: 'auto',
                     flexShrink: 0,
                     transition: 'width 0.1s ease-out, height 0.1s ease-out',
                     overflow: 'hidden'

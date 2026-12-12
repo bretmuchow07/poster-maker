@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Search, Loader2, X, Music, Disc, Sparkles, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Search, Loader2, X, Music, Disc, Sparkles, AlertCircle, RotateCcw } from 'lucide-react';
 import {
   searchAlbums,
   getAlbumTracks,
@@ -14,6 +14,7 @@ import { extractDominantColors } from '@/utils/colorUtils';
 interface AlbumSearchModalProps {
   isOpen: boolean;
   onClose: () => void;
+  initialQuery?: string;
 }
 
 const QUICK_SUGGESTIONS = [
@@ -25,7 +26,7 @@ const QUICK_SUGGESTIONS = [
   'SOS SZA',
 ];
 
-export function AlbumSearchModal({ isOpen, onClose }: AlbumSearchModalProps) {
+export function AlbumSearchModal({ isOpen, onClose, initialQuery }: AlbumSearchModalProps) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<ItunesAlbum[]>([]);
   const [loading, setLoading] = useState(false);
@@ -33,11 +34,9 @@ export function AlbumSearchModal({ isOpen, onClose }: AlbumSearchModalProps) {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const { metadata, setMetadata, config, setConfig, updateQrCodeConfig } = usePosterStore();
+  const { metadata, setMetadata, config, setConfig, updateQrCodeConfig, triggerProofDrop } = usePosterStore();
 
-  if (!isOpen) return null;
-
-  const performSearch = async (searchTerm: string) => {
+  const performSearch = useCallback(async (searchTerm: string) => {
     const trimmed = searchTerm.trim();
     if (!trimmed) return;
 
@@ -51,11 +50,32 @@ export function AlbumSearchModal({ isOpen, onClose }: AlbumSearchModalProps) {
       }
     } catch (err: any) {
       console.error('Search failed', err);
-      setErrorMessage('Search request failed. Please check your network connection.');
+      setErrorMessage("Couldn't reach the album catalog right now.");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (initialQuery && initialQuery.trim()) {
+      setQuery(initialQuery);
+      performSearch(initialQuery);
+    }
+  }, [isOpen, initialQuery, performSearch]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && importingId === null) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, importingId, onClose]);
+
+  if (!isOpen) return null;
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -141,7 +161,8 @@ export function AlbumSearchModal({ isOpen, onClose }: AlbumSearchModalProps) {
         });
       }
 
-      // Close modal on success
+      // Close modal on success & trigger Press Proof Drop
+      triggerProofDrop();
       onClose();
     } catch (err: any) {
       console.error('Import failed', err);
@@ -155,16 +176,24 @@ export function AlbumSearchModal({ isOpen, onClose }: AlbumSearchModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
-      <div className="bg-[var(--surface)] border border-[var(--border-color)] rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl flex flex-col max-h-[85vh] transition-all">
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm p-2 sm:p-4 animate-fade-in"
+      onClick={() => {
+        if (importingId === null) onClose();
+      }}
+    >
+      <div
+        className="bg-[var(--surface)] border border-[var(--border-color)] rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl flex flex-col max-h-[90dvh] sm:max-h-[85vh] transition-all"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Modal Header */}
-        <div className="p-4 border-b border-[var(--border-color)] flex items-center justify-between bg-[var(--surface2)]/30">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[var(--accent)]/10 text-[var(--accent)] flex items-center justify-center">
+        <div className="p-3 sm:p-4 border-b border-[var(--border-color)] flex items-center justify-between gap-2 bg-[var(--surface2)]/30">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-[var(--accent)]/10 text-[var(--accent)] flex items-center justify-center shrink-0">
               <Disc size={18} />
             </div>
-            <div>
-              <h3 className="font-semibold text-xs text-[var(--text)] flex items-center gap-1.5">
+            <div className="min-w-0">
+              <h3 className="font-semibold text-xs text-[var(--text)] flex flex-wrap items-center gap-1.5">
                 <span>Instant Album Import & Auto-Theme</span>
                 <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-[var(--accent)]/20 text-[var(--accent)] font-bold">
                   300 DPI Art
@@ -177,7 +206,7 @@ export function AlbumSearchModal({ isOpen, onClose }: AlbumSearchModalProps) {
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-[var(--surface2)] text-[var(--text2)] hover:text-[var(--text)] transition-colors"
+            className="p-1.5 rounded-lg hover:bg-[var(--surface2)] text-[var(--text2)] hover:text-[var(--text)] transition-colors shrink-0"
             aria-label="Close"
           >
             <X size={16} />
@@ -187,9 +216,9 @@ export function AlbumSearchModal({ isOpen, onClose }: AlbumSearchModalProps) {
         {/* Search Input Bar */}
         <form
           onSubmit={handleFormSubmit}
-          className="p-3.5 border-b border-[var(--border-color)] flex gap-2 bg-[var(--surface)]"
+          className="p-3 sm:p-3.5 border-b border-[var(--border-color)] flex gap-2 bg-[var(--surface)]"
         >
-          <div className="relative flex-1">
+          <div className="relative flex-1 min-w-0">
             <Search
               className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text3)]"
               size={14}
@@ -224,7 +253,7 @@ export function AlbumSearchModal({ isOpen, onClose }: AlbumSearchModalProps) {
 
         {/* Quick Suggestion Pills */}
         {results.length === 0 && !loading && (
-          <div className="px-4 py-2 border-b border-[var(--border-color)] bg-[var(--surface2)]/20 flex flex-wrap items-center gap-1.5 text-[10px]">
+          <div className="px-3 sm:px-4 py-2 border-b border-[var(--border-color)] bg-[var(--surface2)]/20 flex flex-wrap items-center gap-1.5 text-[10px] max-h-24 overflow-y-auto sm:max-h-none">
             <span className="text-[var(--text3)] mr-1 flex items-center gap-1">
               <Sparkles size={11} className="text-[var(--accent)]" /> Quick suggestions:
             </span>
@@ -253,18 +282,50 @@ export function AlbumSearchModal({ isOpen, onClose }: AlbumSearchModalProps) {
         )}
 
         {errorMessage && (
-          <div className="p-3 bg-red-500/10 border-b border-red-500/20 text-red-400 text-xs flex items-center gap-2 animate-fade-in">
-            <AlertCircle size={14} className="flex-shrink-0" />
-            <span>{errorMessage}</span>
+          <div className="p-3 bg-red-500/10 border-b border-red-500/20 text-red-400 text-xs flex flex-wrap items-center justify-between gap-2 animate-fade-in">
+            <div className="flex items-center gap-2">
+              <AlertCircle size={14} className="flex-shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              {query.trim() && (
+                <button
+                  type="button"
+                  onClick={() => performSearch(query)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--surface)] border border-[var(--border-color)] text-[var(--text)] hover:bg-[var(--surface2)] font-medium transition-colors"
+                >
+                  <RotateCcw size={11} />
+                  <span>Retry</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-2.5 py-1 rounded-md bg-[var(--surface2)] text-[var(--text2)] hover:text-[var(--text)] font-medium transition-colors"
+              >
+                Upload cover art manually
+              </button>
+            </div>
           </div>
         )}
 
         {/* Results Scroll Area */}
         <div className="flex-1 overflow-y-auto p-3.5 space-y-2">
           {loading && (
-            <div className="flex flex-col items-center justify-center py-12 text-[var(--text3)] space-y-2">
-              <Loader2 size={24} className="animate-spin text-[var(--accent)]" />
-              <span className="text-xs">Searching official catalog...</span>
+            <div className="space-y-2" aria-label="Loading album results">
+              {[0, 1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className="flex items-center gap-3.5 p-2.5 rounded-xl border border-[var(--border-color)] bg-[var(--surface2)]/40 animate-pulse"
+                >
+                  <div className="w-14 h-14 rounded-lg bg-[var(--surface3)] shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-3.5 w-2/3 rounded bg-[var(--surface3)]" />
+                    <div className="h-3 w-1/3 rounded bg-[var(--surface3)]" />
+                    <div className="h-2.5 w-1/4 rounded bg-[var(--surface3)]" />
+                  </div>
+                </div>
+              ))}
             </div>
           )}
 
@@ -352,7 +413,7 @@ export function AlbumSearchModal({ isOpen, onClose }: AlbumSearchModalProps) {
         </div>
 
         {/* Modal Footer */}
-        <div className="p-3 border-t border-[var(--border-color)] bg-[var(--surface2)]/20 flex items-center justify-between text-[10px] text-[var(--text3)] px-4">
+        <div className="p-3 border-t border-[var(--border-color)] bg-[var(--surface2)]/20 flex flex-wrap items-center justify-between gap-2 text-[10px] text-[var(--text3)] px-3 sm:px-4">
           <span>Official lossless catalog data via Apple Music / iTunes</span>
           <button
             onClick={onClose}
